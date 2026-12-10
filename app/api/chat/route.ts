@@ -89,8 +89,12 @@ Use "type": "create_script" with "parent": "ServerScriptService" or "StarterPack
       latestRobloxActions = parsed.actions;
     }
 
+    const cleanReply = (
+      parsed.reply || "Generated Roblox build instructions."
+    ).replace(/\\n/g, "\n");
+
     return NextResponse.json({
-      reply: parsed.reply || "Generated Roblox build instructions.",
+      reply: cleanReply,
       actionsCount: parsed.actions?.length || 0,
     });
   } catch (error: unknown) {
