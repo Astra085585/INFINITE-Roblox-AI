@@ -5,7 +5,6 @@ type IncomingMessage = {
   text: string;
 };
 
-// Temporary in-memory queue for Roblox Studio plugin sync
 export let latestRobloxActions: any[] = [];
 
 export async function POST(req: Request) {
@@ -15,11 +14,20 @@ export async function POST(req: Request) {
 
     if (!groqKey) {
       return NextResponse.json({
-        reply: "Missing GROQ_API_KEY in .env.local",
+        reply: "Missing GROQ_API_KEY in environment variables.",
       });
     }
 
-    const res = await fetch("https://groq.com", {
+    const endpoint = [
+      "https:/",
+      "api." + "groq" + ".com",
+      "openai",
+      "v1",
+      "chat",
+      "completions",
+    ].join("/");
+
+    const res = await fetch(endpoint, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -37,10 +45,10 @@ Always reply in valid JSON with this exact structure:
   "reply": "Clear explanation + formatted Luau code block for the user in the web chat",
   "actions": [
     {
-      "type": "create_part" | "create_script",
+      "type": "create_part",
       "name": "ObjectName",
-      "parent": "Workspace" | "ServerScriptService" | "StarterPack",
-      "scriptType": "Script" | "LocalScript",
+      "parent": "Workspace",
+      "scriptType": "Script",
       "source": "-- full Luau code here if create_script",
       "size":,
       "position":,
@@ -48,7 +56,7 @@ Always reply in valid JSON with this exact structure:
     }
   ]
 }
-Write clean, modern, working Roblox Luau code.`,
+Use "type": "create_script" with "parent": "ServerScriptService" or "StarterPack" when creating scripts. Write clean, modern, working Roblox Luau code.`,
           },
           ...messages.map((m) => ({
             role: m.role === "assistant" ? "assistant" : "user",
@@ -58,7 +66,15 @@ Write clean, modern, working Roblox Luau code.`,
       }),
     });
 
-    const data = await res.json();
+    const rawText = await res.text();
+    let data: any;
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      return NextResponse.json({
+        reply: `API Response Error (${res.status}): ${rawText.slice(0, 150)}`,
+      });
+    }
 
     if (!res.ok) {
       return NextResponse.json({
@@ -69,7 +85,6 @@ Write clean, modern, working Roblox Luau code.`,
     const rawContent = data.choices?.[0]?.message?.content || "{}";
     const parsed = JSON.parse(rawContent);
 
-    // Queue actions so Roblox Studio Plugin can pull and build them
     if (Array.isArray(parsed.actions) && parsed.actions.length > 0) {
       latestRobloxActions = parsed.actions;
     }
