@@ -5,8 +5,6 @@ type IncomingMessage = {
   text: string;
 };
 
-export let latestRobloxActions: any[] = [];
-
 export async function POST(req: Request) {
   try {
     const { messages } = (await req.json()) as { messages: IncomingMessage[] };
@@ -85,8 +83,17 @@ Use "type": "create_script" with "parent": "ServerScriptService" or "StarterPack
     const rawContent = data.choices?.[0]?.message?.content || "{}";
     const parsed = JSON.parse(rawContent);
 
-    if (Array.isArray(parsed.actions) && parsed.actions.length > 0) {
-      latestRobloxActions = parsed.actions;
+    const kvUrl = process.env.KV_REST_API_URL;
+    const kvToken = process.env.KV_REST_API_TOKEN;
+
+    if (Array.isArray(parsed.actions) && parsed.actions.length > 0 && kvUrl && kvToken) {
+      await fetch(`${kvUrl}/set/latest_roblox_actions`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${kvToken}`,
+        },
+        body: JSON.stringify(parsed.actions),
+      });
     }
 
     const cleanReply = (
