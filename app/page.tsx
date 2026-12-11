@@ -43,6 +43,7 @@ const QUICK_PROMPTS = [
 ];
 
 export default function Home() {
+  const [showBuilder, setShowBuilder] = useState(false);
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [input, setInput] = useState("");
@@ -94,8 +95,10 @@ export default function Home() {
     setSessions((prev) => prev.filter((s) => s.id !== id));
     if (activeId === id) setActiveId(null);
   };
+
   const sendMessage = async (textToSend: string) => {
     if (!textToSend.trim() || loading) return;
+    setShowBuilder(true);
     const cleanText = textToSend.trim();
     const userMsg: Message = {
       role: "user",
@@ -187,6 +190,206 @@ export default function Home() {
     setCopiedIdx(idx);
     setTimeout(() => setCopiedIdx(null), 1500);
   };
+  if (!showBuilder) {
+    return (
+      <div className="min-h-screen bg-[#0c0c0e] text-neutral-100 font-sans selection:bg-emerald-500/30">
+        <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0c0c0e]/80 backdrop-blur-xl">
+          <div className="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <img
+                src="/logo.png"
+                alt="INFINITE"
+                className="w-8 h-8 rounded-xl object-cover border border-white/15"
+              />
+              <span className="font-bold tracking-wider text-base text-white">
+                INFINITE
+              </span>
+              <span className="hidden sm:inline-block text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                v1.0 Beta
+              </span>
+            </div>
+
+            <nav className="hidden md:flex items-center gap-7 text-sm text-neutral-400">
+              <a href="#features" className="hover:text-white transition">
+                Features
+              </a>
+              <a href="#workflow" className="hover:text-white transition">
+                How It Works
+              </a>
+              <button
+                onClick={() => setShowBuilder(true)}
+                className="hover:text-white transition"
+              >
+                Studio Sync
+              </button>
+            </nav>
+
+            <button
+              onClick={() => setShowBuilder(true)}
+              className="px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-black text-xs sm:text-sm font-semibold transition shadow-lg shadow-emerald-500/20"
+            >
+              Launch Builder &rarr;
+            </button>
+          </div>
+        </header>
+
+        <section className="relative overflow-hidden pt-16 pb-20 px-5">
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(16,185,129,0.14),transparent_55%)] pointer-events-none" />
+          <div className="max-w-4xl mx-auto text-center relative z-10">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs text-emerald-300 mb-6">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              AI Co-Pilot for Roblox Studio Creators
+            </div>
+
+            <h1 className="text-4xl sm:text-6xl font-bold tracking-tight text-white leading-[1.1] mb-6">
+              Build Roblox games at the{" "}
+              <span className="bg-gradient-to-r from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent">
+                speed of thought.
+              </span>
+            </h1>
+
+            <p className="text-base sm:text-lg text-neutral-400 max-w-2xl mx-auto mb-9 leading-relaxed">
+              Describe any weapon, obby mechanic, leaderstats system, or 3D
+              object in plain English. INFINITE writes production-ready Luau
+              code and syncs it directly into Roblox Studio.
+            </p>
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5">
+              <button
+                onClick={() => setShowBuilder(true)}
+                className="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-white hover:bg-neutral-200 text-black font-semibold text-sm transition shadow-xl"
+              >
+                Start Building Free &rarr;
+              </button>
+              <button
+                onClick={() =>
+                  sendMessage(
+                    "Create a Roblox Tool named SpeedSword in StarterPack with a glowing neon blade part and a script that gives +40 WalkSpeed when equipped."
+                  )
+                }
+                className="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-neutral-200 font-medium text-sm transition"
+              >
+                Try Live Demo Prompt
+              </button>
+            </div>
+          </div>
+
+          <div className="max-w-4xl mx-auto mt-14 rounded-2xl border border-white/10 bg-[#141417] shadow-2xl overflow-hidden">
+            <div className="px-4 py-3 border-b border-white/10 bg-[#19191d] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="w-3 h-3 rounded-full bg-red-500/70" />
+                <span className="w-3 h-3 rounded-full bg-yellow-500/70" />
+                <span className="w-3 h-3 rounded-full bg-emerald-500/70" />
+                <span className="ml-2 text-xs text-neutral-400 font-mono">
+                  INFINITE Studio Bridge — SpeedSword.server.lua
+                </span>
+              </div>
+              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-medium">
+                ● Synced to Workspace
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-white/10">
+              <div className="p-5 text-left">
+                <div className="text-[11px] uppercase tracking-wider text-neutral-500 mb-2">
+                  Creator Prompt
+                </div>
+                <div className="p-3.5 rounded-xl bg-white/5 text-sm text-neutral-200 mb-4">
+                  &ldquo;Make a glowing neon SpeedSword that gives +40 WalkSpeed
+                  when equipped.&rdquo;
+                </div>
+                <div className="text-[11px] uppercase tracking-wider text-neutral-500 mb-2">
+                  Studio Actions Queued
+                </div>
+                <div className="space-y-2 text-xs font-mono">
+                  <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-300">
+                    + Create Part &rarr; Workspace.SpeedBlade
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-300">
+                    + Create Script &rarr; StarterPack.SpeedSword
+                  </div>
+                </div>
+              </div>
+
+              <pre className="p-5 text-xs font-mono text-emerald-300/90 overflow-x-auto leading-relaxed bg-[#101013]">
+{`local tool = script.Parent
+local BOOST = 40
+
+tool.Equipped:Connect(function()
+    local char = tool.Parent
+    local hum = char:FindFirstChild("Humanoid")
+    if hum then
+        hum.WalkSpeed += BOOST
+    end
+end)
+
+tool.Unequipped:Connect(function()
+    local char = tool.Parent
+    local hum = char:FindFirstChild("Humanoid")
+    if hum then
+        hum.WalkSpeed -= BOOST
+    end
+end)`}
+              </pre>
+            </div>
+          </div>
+        </section>
+        <section
+          id="features"
+          className="max-w-6xl mx-auto px-5 py-16 border-t border-white/10"
+        >
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div className="p-6 rounded-2xl bg-[#141417] border border-white/10">
+              <div className="text-emerald-400 font-mono text-xs mb-2">
+                01 / LUAU ENGINE
+              </div>
+              <h3 className="text-lg font-semibold text-white mb-2">
+                Clean Roblox Luau Code
+              </h3>
+              <p className="text-sm text-neutral-400 leading-relaxed">
+                Generates modern ServerScripts, LocalScripts, leaderstats, and
+                gameplay mechanics without deprecated Roblox APIs.
+              </p>
+            </div>
+
+            <div className="p-6 rounded-2xl bg-[#141417] border border-white/10">
+              <div className="text-emerald-400 font-mono text-xs mb-2">
+                02 / LIVE STUDIO SYNC
+              </div>
+              <h3 className="text-lg font-semibold text-white mb-2">
+                One-Click Plugin Bridge
+              </h3>
+              <p className="text-sm text-neutral-400 leading-relaxed">
+                Every prompt automatically queues structured build actions that
+                spawn parts and scripts directly inside your Roblox Studio
+                place.
+              </p>
+            </div>
+
+            <div className="p-6 rounded-2xl bg-[#141417] border border-white/10">
+              <div className="text-emerald-400 font-mono text-xs mb-2">
+                03 / ITERATIVE CHAT
+              </div>
+              <h3 className="text-lg font-semibold text-white mb-2">
+                ChatGPT-Style Workflow
+              </h3>
+              <p className="text-sm text-neutral-400 leading-relaxed">
+                Keep full conversation memory across your game project—ask
+                INFINITE to tweak speeds, colors, or fix bugs step by step.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <footer
+          id="workflow"
+          className="border-t border-white/10 py-8 px-5 text-center text-xs text-neutral-500"
+        >
+          INFINITE AI &bull; Built for Roblox Creators
+        </footer>
+      </div>
+    );
+  }
 
   return (
     <main className="h-screen bg-[#171717] text-neutral-100 flex overflow-hidden font-sans">
@@ -244,9 +447,17 @@ export default function Home() {
           )}
         </nav>
 
-        <div className="p-3 border-t border-neutral-800/80 flex items-center gap-2.5 text-xs text-neutral-400">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span>INFINITE Roblox Studio AI</span>
+        <div className="p-3 border-t border-neutral-800/80 flex items-center justify-between text-xs text-neutral-400">
+          <span className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span>Studio Sync Ready</span>
+          </span>
+          <button
+            onClick={() => setShowBuilder(false)}
+            className="text-neutral-400 hover:text-white transition"
+          >
+            Home
+          </button>
         </div>
       </aside>
       <section className="flex-1 flex flex-col h-full relative">
@@ -268,6 +479,13 @@ export default function Home() {
               </span>
             </div>
           </div>
+
+          <button
+            onClick={() => setShowBuilder(false)}
+            className="text-xs px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 transition"
+          >
+            &larr; Website Home
+          </button>
         </header>
 
         <div className="flex-1 overflow-y-auto px-4 py-6">
