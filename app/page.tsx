@@ -16,24 +16,27 @@ type ChatSession = {
   updatedAt: number;
 };
 
+type RobloxUser = {
+  userId: string;
+  username: string;
+  avatar?: string;
+};
+
 const AI_MODELS = [
   {
     id: "infinite-fast",
     name: "INFINITE Fast",
     badge: "Llama 3.1 8B • Instant",
-    desc: "Ultra-fast scripts & simple parts",
   },
   {
     id: "infinite-standard",
     name: "INFINITE Standard",
     badge: "Llama 3.3 70B • Balanced",
-    desc: "Reliable Luau & multi-part builds",
   },
   {
     id: "infinite-pro",
     name: "INFINITE Pro",
     badge: "GPT-OSS 120B • Flagship",
-    desc: "Deepest reasoning & complex systems",
   },
 ];
 
@@ -72,7 +75,8 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [copiedIdx, setCopiedIdx] = useState<string | null>(null);
-  const [syncKey, setSyncKey] = useState("INF-1000");
+  const [robloxUser, setRobloxUser] = useState<RobloxUser | null>(null);
+  const [guestKey, setGuestKey] = useState("INF-1000");
   const [keyCopied, setKeyCopied] = useState(false);
   const [modelTier, setModelTier] = useState("infinite-pro");
 
@@ -87,12 +91,25 @@ export default function Home() {
         setSessions(parsed);
         if (parsed.length > 0) setActiveId(parsed[0].id);
       }
+
+      const cookieMatch = document.cookie
+        .split("; ")
+        .find((row) => row.startsWith("infinite_roblox_user="));
+      if (cookieMatch) {
+        const rawVal = decodeURIComponent(cookieMatch.split("=")[1]);
+        const userObj = JSON.parse(rawVal) as RobloxUser;
+        if (userObj && userObj.userId) {
+          setRobloxUser(userObj);
+          setShowBuilder(true);
+        }
+      }
+
       let savedKey = localStorage.getItem("infinite_sync_key");
       if (!savedKey) {
         savedKey = "INF-" + Math.floor(1000 + Math.random() * 9000);
         localStorage.setItem("infinite_sync_key", savedKey);
       }
-      setSyncKey(savedKey);
+      setGuestKey(savedKey);
     } catch {}
   }, []);
 
@@ -102,6 +119,7 @@ export default function Home() {
     } catch {}
   }, [sessions]);
 
+  const activeSyncKey = robloxUser ? `RBX-${robloxUser.userId}` : guestKey;
   const activeSession = sessions.find((s) => s.id === activeId) || null;
   const messages = activeSession?.messages || [];
 
@@ -115,6 +133,11 @@ export default function Home() {
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   }, [input]);
+
+  const handleLogout = () => {
+    document.cookie = "infinite_roblox_user=; path=/; max-age=0";
+    setRobloxUser(null);
+  };
 
   const handleNewChat = () => {
     setActiveId(null);
@@ -174,7 +197,11 @@ export default function Home() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: updatedMessages, syncKey, modelTier }),
+        body: JSON.stringify({
+          messages: updatedMessages,
+          syncKey: activeSyncKey,
+          modelTier,
+        }),
       });
       const data = await res.json();
       const assistantMsg: Message = {
@@ -227,7 +254,7 @@ export default function Home() {
   };
 
   const handleCopyKey = () => {
-    navigator.clipboard.writeText(syncKey);
+    navigator.clipboard.writeText(activeSyncKey);
     setKeyCopied(true);
     setTimeout(() => setKeyCopied(false), 1500);
   };
@@ -289,27 +316,31 @@ export default function Home() {
               </span>
             </div>
 
-            <nav className="hidden md:flex items-center gap-7 text-sm text-neutral-400">
-              <a href="#features" className="hover:text-white transition">
-                AI Tiers
-              </a>
-              <a href="#workflow" className="hover:text-white transition">
-                Studio Sync
-              </a>
-              <button
-                onClick={() => setShowBuilder(true)}
-                className="hover:text-white transition"
-              >
-                Workspace
-              </button>
-            </nav>
-
-            <button
-              onClick={() => setShowBuilder(true)}
-              className="px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-black text-xs sm:text-sm font-semibold transition shadow-lg shadow-emerald-500/20"
-            >
-              Launch Builder &rarr;
-            </button>
+            <div className="flex items-center gap-2.5">
+              {robloxUser ? (
+                <button
+                  onClick={() => setShowBuilder(true)}
+                  className="px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-black text-xs sm:text-sm font-semibold transition"
+                >
+                  Open Studio (@{robloxUser.username}) &rarr;
+                </button>
+              ) : (
+                <>
+                  <a
+                    href="/api/auth/roblox"
+                    className="px-4 py-2 rounded-xl bg-white hover:bg-neutral-200 text-black text-xs sm:text-sm font-semibold transition"
+                  >
+                    Sign in with Roblox
+                  </a>
+                  <button
+                    onClick={() => setShowBuilder(true)}
+                    className="hidden sm:inline-block px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-neutral-200 text-xs sm:text-sm font-medium transition"
+                  >
+                    Guest Builder
+                  </button>
+                </>
+              )}
+            </div>
           </div>
         </header>
 
@@ -318,7 +349,7 @@ export default function Home() {
           <div className="max-w-4xl mx-auto text-center relative z-10">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs text-emerald-300 mb-6">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              3 Speed &amp; Reasoning Tiers &bull; Live Studio Explorer Sync
+              Official Roblox OAuth 2.0 Sync &bull; Zero Setup Keys
             </div>
 
             <h1 className="text-4xl sm:text-6xl font-bold tracking-tight text-white leading-[1.1] mb-6">
@@ -329,27 +360,23 @@ export default function Home() {
             </h1>
 
             <p className="text-base sm:text-lg text-neutral-400 max-w-2xl mx-auto mb-9 leading-relaxed">
-              Switch between instant and flagship AI engines. INFINITE scans
-              your open Roblox Studio Explorer, writes clean Luau scripts, and
-              spawns Tools, GUIs, and 3D Models directly into your game.
+              Sign in with your Roblox account, open the INFINITE Studio plugin,
+              and generate clean Luau scripts, Tools, ScreenGuis, and 3D Models
+              directly inside your place.
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5">
+              <a
+                href="/api/auth/roblox"
+                className="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-black font-semibold text-sm transition shadow-xl shadow-emerald-500/20"
+              >
+                Sign in with Roblox &rarr;
+              </a>
               <button
                 onClick={() => setShowBuilder(true)}
-                className="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-white hover:bg-neutral-200 text-black font-semibold text-sm transition shadow-xl"
-              >
-                Start Building Free &rarr;
-              </button>
-              <button
-                onClick={() =>
-                  sendMessage(
-                    "Create a Roblox Tool named SpeedSword in StarterPack with a glowing neon blade part and a script that gives +40 WalkSpeed when equipped."
-                  )
-                }
                 className="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-neutral-200 font-medium text-sm transition"
               >
-                Try Live Demo Prompt
+                Continue as Guest
               </button>
             </div>
           </div>
@@ -361,11 +388,11 @@ export default function Home() {
                 <span className="w-3 h-3 rounded-full bg-yellow-500/70" />
                 <span className="w-3 h-3 rounded-full bg-emerald-500/70" />
                 <span className="ml-2 text-xs text-neutral-400 font-mono">
-                  INFINITE Studio Bridge — Live Sync
+                  INFINITE Studio Bridge — One-Click Account Sync
                 </span>
               </div>
               <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-medium">
-                ● Private Key Sync
+                ● Roblox OAuth Linked
               </span>
             </div>
 
@@ -414,57 +441,14 @@ end)`}
             </div>
           </div>
         </section>
-        <section
-          id="features"
-          className="max-w-6xl mx-auto px-5 py-16 border-t border-white/10"
-        >
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            <div className="p-6 rounded-2xl bg-[#141417] border border-white/10">
-              <div className="text-emerald-400 font-mono text-xs mb-2">
-                01 / 3 AI TIERS
-              </div>
-              <h3 className="text-lg font-semibold text-white mb-2">
-                Fast, Standard &amp; Pro
-              </h3>
-              <p className="text-sm text-neutral-400 leading-relaxed">
-                Pick INFINITE Fast for instant parts, INFINITE Standard for
-                balanced scripting, or INFINITE Pro for complex game systems.
-              </p>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-[#141417] border border-white/10">
-              <div className="text-emerald-400 font-mono text-xs mb-2">
-                02 / WORKSPACE AWARE
-              </div>
-              <h3 className="text-lg font-semibold text-white mb-2">
-                Live Explorer Context
-              </h3>
-              <p className="text-sm text-neutral-400 leading-relaxed">
-                INFINITE scans your open Studio hierarchy so you can ask it to
-                edit existing parts, fix scripts, and group builds cleanly.
-              </p>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-[#141417] border border-white/10">
-              <div className="text-emerald-400 font-mono text-xs mb-2">
-                03 / PRIVATE SYNC KEYS
-              </div>
-              <h3 className="text-lg font-semibold text-white mb-2">
-                One-Click Studio Plugin
-              </h3>
-              <p className="text-sm text-neutral-400 leading-relaxed">
-                Paste your personal Sync Key into the INFINITE Studio widget to
-                spawn Tools, ScreenGuis, PointLights, and Models with full Undo.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <footer
-          id="workflow"
-          className="border-t border-white/10 py-8 px-5 text-center text-xs text-neutral-500"
-        >
-          INFINITE AI &bull; buildwithinfinite.com
+        <footer className="border-t border-white/10 py-8 px-5 text-center text-xs text-neutral-500 flex items-center justify-center gap-6">
+          <span>INFINITE AI &bull; buildwithinfinite.com</span>
+          <a href="/privacy" className="hover:text-neutral-300">
+            Privacy
+          </a>
+          <a href="/terms" className="hover:text-neutral-300">
+            Terms
+          </a>
         </footer>
       </div>
     );
@@ -527,20 +511,36 @@ end)`}
         </nav>
 
         <div className="p-3 border-t border-neutral-800/80 flex items-center justify-between text-xs text-neutral-400">
-          <button
-            onClick={handleCopyKey}
-            className="flex items-center gap-2 text-emerald-400 hover:text-emerald-300 font-mono transition"
-            title="Click to copy your Studio Sync Key"
-          >
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>{keyCopied ? "Copied!" : syncKey}</span>
-          </button>
-          <button
-            onClick={() => setShowBuilder(false)}
-            className="text-neutral-400 hover:text-white transition"
-          >
-            Home
-          </button>
+          {robloxUser ? (
+            <div className="flex items-center gap-2 truncate">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+              <span className="text-emerald-300 font-medium truncate">
+                @{robloxUser.username}
+              </span>
+            </div>
+          ) : (
+            <a
+              href="/api/auth/roblox"
+              className="text-emerald-400 hover:text-emerald-300 font-medium"
+            >
+              Sign in with Roblox
+            </a>
+          )}
+          {robloxUser ? (
+            <button
+              onClick={handleLogout}
+              className="text-neutral-500 hover:text-red-400 transition"
+            >
+              Log out
+            </button>
+          ) : (
+            <button
+              onClick={() => setShowBuilder(false)}
+              className="text-neutral-400 hover:text-white transition"
+            >
+              Home
+            </button>
+          )}
         </div>
       </aside>
       <section className="flex-1 flex flex-col h-full relative">
@@ -558,7 +558,6 @@ end)`}
               value={modelTier}
               onChange={(e) => setModelTier(e.target.value)}
               className="bg-[#212121] hover:bg-[#2a2a2a] text-xs sm:text-sm font-medium text-white border border-neutral-700/80 rounded-xl px-3 py-1.5 focus:outline-none focus:border-emerald-400 transition cursor-pointer"
-              title="Choose AI Model Tier"
             >
               {AI_MODELS.map((m) => (
                 <option key={m.id} value={m.id} className="bg-[#171717]">
@@ -569,19 +568,33 @@ end)`}
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              onClick={handleCopyKey}
-              className="text-xs px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-mono transition"
-              title="Paste this key into your Roblox Studio plugin"
-            >
-              {keyCopied ? "Copied Key!" : `Key: ${syncKey}`}
-            </button>
-            <button
-              onClick={() => setShowBuilder(false)}
-              className="hidden sm:inline-block text-xs px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 transition"
-            >
-              &larr; Home
-            </button>
+            {robloxUser ? (
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-300 font-medium">
+                {robloxUser.avatar && (
+                  <img
+                    src={robloxUser.avatar}
+                    alt={robloxUser.username}
+                    className="w-4 h-4 rounded-full"
+                  />
+                )}
+                <span>@{robloxUser.username}</span>
+              </div>
+            ) : (
+              <>
+                <a
+                  href="/api/auth/roblox"
+                  className="text-xs px-3 py-1.5 rounded-xl bg-white hover:bg-neutral-200 text-black font-semibold transition"
+                >
+                  Sign in with Roblox
+                </a>
+                <button
+                  onClick={handleCopyKey}
+                  className="hidden md:inline-block text-xs px-2.5 py-1.5 rounded-xl bg-neutral-800 text-neutral-300 font-mono"
+                >
+                  {keyCopied ? "Copied!" : activeSyncKey}
+                </button>
+              </>
+            )}
           </div>
         </header>
 
@@ -595,13 +608,14 @@ end)`}
                   className="w-14 h-14 rounded-2xl mb-4 shadow-lg border border-neutral-800 object-cover"
                 />
                 <h1 className="text-2xl sm:text-3xl font-semibold text-white mb-2">
-                  What are we building in Roblox today?
+                  {robloxUser
+                    ? `Welcome back, @${robloxUser.username}`
+                    : "What are we building in Roblox today?"}
                 </h1>
                 <p className="text-sm text-neutral-400 max-w-md mb-8">
-                  Paste your Sync Key (
-                  <span className="text-emerald-400 font-mono">{syncKey}</span>)
-                  into the INFINITE Studio plugin, pick an AI tier above, and
-                  start building.
+                  {robloxUser
+                    ? "Your Roblox account is linked! Just click Start Syncing in Roblox Studio—no key typing required."
+                    : "Sign in with Roblox for 1-click automatic Studio sync, or test right away with a prompt below."}
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-2xl text-left">
@@ -657,7 +671,8 @@ end)`}
                             <span className="text-emerald-400 flex items-center gap-1.5 font-medium">
                               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                               {msg.actionsCount} Studio action
-                              {msg.actionsCount > 1 ? "s" : ""} queued ({syncKey})
+                              {msg.actionsCount > 1 ? "s" : ""} synced to{" "}
+                              {robloxUser ? `@${robloxUser.username}` : activeSyncKey}
                             </span>
                           ) : (
                             <span className="text-neutral-500">
