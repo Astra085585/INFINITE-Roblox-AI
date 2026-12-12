@@ -127,7 +127,6 @@ For scripts, use "type": "create_script", "parent": "ServerScriptService" or "St
     });
   }
 }
-export const dynamic = "force-dynamic";
 
 export async function GET() {
   const url =
