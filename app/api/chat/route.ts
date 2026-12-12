@@ -33,28 +33,27 @@ export async function POST(req: Request) {
       },
       body: JSON.stringify({
         model: "openai/gpt-oss-120b",
-        response_format: { type: "json_object" },
+        max_tokens: 4096,
+        temperature: 0.4,
         messages: [
           {
             role: "system",
             content: `You are INFINITE AI, an expert Roblox Studio game builder (like Lemonade AI).
-Always reply in valid JSON with this exact structure:
+Return ONLY a single raw JSON object (no markdown fences outside the JSON) with this exact structure:
 {
-  "reply": "Clear explanation + formatted Luau code block for the user in the web chat",
+  "reply": "Short explanation + Luau code snippet for the user",
   "actions": [
     {
       "type": "create_part",
-      "name": "ObjectName",
+      "name": "PartName",
       "parent": "Workspace",
-      "scriptType": "Script",
-      "source": "-- full Luau code here if create_script",
       "size":,
       "position":,
       "color": [255, 0, 0]
     }
   ]
 }
-Use "type": "create_script" with "parent": "ServerScriptService" or "StarterPack" when creating scripts. Write clean, modern, working Roblox Luau code.`,
+For scripts, use "type": "create_script", "parent": "ServerScriptService" or "StarterPack", "scriptType": "Script" or "LocalScript", and "source": "-- Luau code". Keep actions concise (under 15 parts) so the JSON always completes cleanly.`,
           },
           ...messages.map((m) => ({
             role: m.role === "assistant" ? "assistant" : "user",
@@ -81,12 +80,29 @@ Use "type": "create_script" with "parent": "ServerScriptService" or "StarterPack
     }
 
     const rawContent = data.choices?.[0]?.message?.content || "{}";
-    const parsed = JSON.parse(rawContent);
+    const jsonMatch = rawContent.match(/\{[\s\S]*\}/);
+    let parsed: any = {};
 
-    const kvUrl = process.env.KV_REST_API_URL;
-    const kvToken = process.env.KV_REST_API_TOKEN;
+    try {
+      parsed = JSON.parse(jsonMatch ? jsonMatch[0] : rawContent);
+    } catch {
+      return NextResponse.json({
+        reply: rawContent,
+        actionsCount: 0,
+      });
+    }
 
-    if (Array.isArray(parsed.actions) && parsed.actions.length > 0 && kvUrl && kvToken) {
+    const kvUrl =
+      process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+    const kvToken =
+      process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+
+    if (
+      Array.isArray(parsed.actions) &&
+      parsed.actions.length > 0 &&
+      kvUrl &&
+      kvToken
+    ) {
       await fetch(`${kvUrl}/set/latest_roblox_actions`, {
         method: "POST",
         headers: {
