@@ -7,7 +7,10 @@ type IncomingMessage = {
 
 export async function POST(req: Request) {
   try {
-    const { messages } = (await req.json()) as { messages: IncomingMessage[] };
+    const { messages, syncKey } = (await req.json()) as {
+      messages: IncomingMessage[];
+      syncKey?: string;
+    };
     const groqKey = process.env.GROQ_API_KEY?.trim();
 
     if (!groqKey) {
@@ -50,6 +53,7 @@ Return ONLY a single raw JSON object (no markdown fences outside the JSON) with 
       "material": "Neon",
       "shape": "Block",
       "canCollide": true,
+      "lightColor":,
       "size":,
       "position":,
       "color": [255, 215, 0]
@@ -57,12 +61,12 @@ Return ONLY a single raw JSON object (no markdown fences outside the JSON) with 
   ]
 }
 Supported action types:
-1. "create_part": properties name, parent ("Workspace"), material ("SmoothPlastic", "Neon", "Grass", "Wood", "Brick"), shape ("Block", "Ball", "Cylinder"), canCollide (boolean), size [x,y,z], position [x,y,z], color [r,g,b].
-2. "create_tool": creates a Roblox Tool in "StarterPack" with a Handle part and an inside Script! Properties: name, color [r,g,b], material ("Neon"), size, source ("-- Luau script where local tool = script.Parent").
-3. "create_script": properties name, parent ("ServerScriptService" or "StarterPack"), scriptType ("Script" or "LocalScript"), source ("-- Luau code").
+1. "create_part": properties name, parent ("Workspace"), material ("SmoothPlastic", "Neon", "Grass", "Wood", "Brick", "Glass"), shape ("Block", "Ball", "Cylinder"), canCollide (boolean), lightColor (optional [r,g,b] adds a PointLight), size [x,y,z], position [x,y,z], color [r,g,b].
+2. "create_tool": creates a Roblox Tool in "StarterPack" with a Handle and ToolScript. Properties: name, color [r,g,b], material ("Neon"), size, source ("-- Luau script where local tool = script.Parent").
+3. "create_gui": creates a ScreenGui in "StarterGui" with a TextLabel or TextButton. Properties: name, title ("Shop"), text ("Coins: 0"), bgColor [r,g,b], textColor [r,g,b], source ("-- optional LocalScript").
+4. "create_script": properties name, parent ("ServerScriptService" or "StarterPack"), scriptType ("Script" or "LocalScript"), source ("-- Luau code").
 CRITICAL RULES:
 - Never connect tool.Equipped unless script.Parent is a Tool (use "create_tool").
-- For coin/collectible systems, spawn coins at Y = 3 above the baseplate and make sure the script checks hit.Parent:FindFirstChild("Humanoid") and uses game:GetService("Players"):GetPlayerFromCharacter(hit.Parent).
 - Keep actions under 15 items so JSON always finishes cleanly.`,
           },
           ...messages.map((m) => ({
@@ -107,13 +111,18 @@ CRITICAL RULES:
     const kvToken =
       process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 
+    const cleanKey = (syncKey || "default")
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9-]/g, "");
+
     if (
       Array.isArray(parsed.actions) &&
       parsed.actions.length > 0 &&
       kvUrl &&
       kvToken
     ) {
-      await fetch(`${kvUrl}/set/latest_roblox_actions`, {
+      await fetch(`${kvUrl}/set/roblox_actions_${cleanKey}`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${kvToken}`,
@@ -138,7 +147,14 @@ CRITICAL RULES:
   }
 }
 
-export async function GET() {
+export async function GET(req: Request) {
+  const { searchParams } = new URL(req.url);
+  const rawKey = searchParams.get("key") || "default";
+  const cleanKey = rawKey
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9-]/g, "");
+
   const url =
     process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
   const token =
@@ -148,16 +164,16 @@ export async function GET() {
     return NextResponse.json({ actions: [] });
   }
 
-  const getRes = await fetch(url + "/get/latest_roblox_actions", {
-    headers: { Authorization: "Bearer " + token },
+  const getRes = await fetch(`${url}/get/roblox_actions_${cleanKey}`, {
+    headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
   });
   const data = await getRes.json();
 
   if (data.result) {
-    await fetch(url + "/del/latest_roblox_actions", {
+    await fetch(`${url}/del/roblox_actions_${cleanKey}`, {
       method: "POST",
-      headers: { Authorization: "Bearer " + token },
+      headers: { Authorization: `Bearer ${token}` },
     });
     return NextResponse.json({ actions: JSON.parse(data.result) });
   }

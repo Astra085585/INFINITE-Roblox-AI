@@ -18,7 +18,7 @@ type ChatSession = {
 const QUICK_PROMPTS = [
   {
     title: "Create a Speed Sword",
-    subtitle: "Tool in StarterPack with +40 WalkSpeed",
+    subtitle: "Neon Tool in StarterPack with +40 WalkSpeed",
     prompt:
       "Create a Roblox Tool named SpeedSword in StarterPack with a glowing neon blade part and a script that gives +40 WalkSpeed when equipped.",
   },
@@ -30,15 +30,15 @@ const QUICK_PROMPTS = [
   },
   {
     title: "Lava Kill Brick",
-    subtitle: "Neon red part that defeats players",
+    subtitle: "Neon red part with PointLight that kills on touch",
     prompt:
-      "Create a glowing red neon LavaPart in Workspace with a script that kills any player who touches it.",
+      "Create a glowing red neon LavaPart in Workspace with a red PointLight and a script that kills any player who touches it.",
   },
   {
-    title: "Coin Collector System",
-    subtitle: "Spinning coins + leaderstats Coins",
+    title: "Coin Collector + UI",
+    subtitle: "Spinning gold coins + ScreenGui counter",
     prompt:
-      "Create a spinning gold Coin part in Workspace and a script that adds +10 Coins to the player's leaderstats when touched.",
+      "Create a spinning gold Coin part in Workspace, a leaderstats Coins script, and a clean ScreenGui counter in StarterGui.",
   },
 ];
 
@@ -50,6 +50,8 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+  const [syncKey, setSyncKey] = useState("INF-1000");
+  const [keyCopied, setKeyCopied] = useState(false);
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -62,6 +64,12 @@ export default function Home() {
         setSessions(parsed);
         if (parsed.length > 0) setActiveId(parsed[0].id);
       }
+      let savedKey = localStorage.getItem("infinite_sync_key");
+      if (!savedKey) {
+        savedKey = "INF-" + Math.floor(1000 + Math.random() * 9000);
+        localStorage.setItem("infinite_sync_key", savedKey);
+      }
+      setSyncKey(savedKey);
     } catch {}
   }, []);
 
@@ -140,7 +148,7 @@ export default function Home() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: updatedMessages }),
+        body: JSON.stringify({ messages: updatedMessages, syncKey }),
       });
       const data = await res.json();
       const assistantMsg: Message = {
@@ -190,6 +198,12 @@ export default function Home() {
     setCopiedIdx(idx);
     setTimeout(() => setCopiedIdx(null), 1500);
   };
+
+  const handleCopyKey = () => {
+    navigator.clipboard.writeText(syncKey);
+    setKeyCopied(true);
+    setTimeout(() => setKeyCopied(false), 1500);
+  };
   if (!showBuilder) {
     return (
       <div className="min-h-screen bg-[#0c0c0e] text-neutral-100 font-sans selection:bg-emerald-500/30">
@@ -205,7 +219,7 @@ export default function Home() {
                 INFINITE
               </span>
               <span className="hidden sm:inline-block text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                v1.0 Beta
+                v1.0 Live
               </span>
             </div>
 
@@ -249,9 +263,9 @@ export default function Home() {
             </h1>
 
             <p className="text-base sm:text-lg text-neutral-400 max-w-2xl mx-auto mb-9 leading-relaxed">
-              Describe any weapon, obby mechanic, leaderstats system, or 3D
-              object in plain English. INFINITE writes production-ready Luau
-              code and syncs it directly into Roblox Studio.
+              Describe any weapon, obby mechanic, UI, or 3D build in plain
+              English. INFINITE writes clean Luau code and syncs it privately
+              into your Roblox Studio place.
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5">
@@ -285,7 +299,7 @@ export default function Home() {
                 </span>
               </div>
               <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-medium">
-                ● Synced to Workspace
+                ● Private Key Sync
               </span>
             </div>
 
@@ -303,10 +317,10 @@ export default function Home() {
                 </div>
                 <div className="space-y-2 text-xs font-mono">
                   <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-300">
-                    + Create Part &rarr; Workspace.SpeedBlade
+                    + Create Tool &rarr; StarterPack.SpeedSword
                   </div>
                   <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-300">
-                    + Create Script &rarr; StarterPack.SpeedSword
+                    + Create Script &rarr; SpeedSword.ToolScript
                   </div>
                 </div>
               </div>
@@ -344,25 +358,24 @@ end)`}
                 01 / LUAU ENGINE
               </div>
               <h3 className="text-lg font-semibold text-white mb-2">
-                Clean Roblox Luau Code
+                Tools, GUIs &amp; Luau Code
               </h3>
               <p className="text-sm text-neutral-400 leading-relaxed">
-                Generates modern ServerScripts, LocalScripts, leaderstats, and
-                gameplay mechanics without deprecated Roblox APIs.
+                Generates working Roblox Tools, ScreenGuis, PointLights,
+                materials, and modern gameplay scripts in seconds.
               </p>
             </div>
 
             <div className="p-6 rounded-2xl bg-[#141417] border border-white/10">
               <div className="text-emerald-400 font-mono text-xs mb-2">
-                02 / LIVE STUDIO SYNC
+                02 / PRIVATE SYNC KEYS
               </div>
               <h3 className="text-lg font-semibold text-white mb-2">
-                One-Click Plugin Bridge
+                Multi-Creator Plugin Bridge
               </h3>
               <p className="text-sm text-neutral-400 leading-relaxed">
-                Every prompt automatically queues structured build actions that
-                spawn parts and scripts directly inside your Roblox Studio
-                place.
+                Copy your personal Studio Sync Key into the INFINITE Roblox
+                plugin so your builds spawn privately into your place.
               </p>
             </div>
 
@@ -375,7 +388,7 @@ end)`}
               </h3>
               <p className="text-sm text-neutral-400 leading-relaxed">
                 Keep full conversation memory across your game project—ask
-                INFINITE to tweak speeds, colors, or fix bugs step by step.
+                INFINITE to tweak speeds, colors, or expand builds step by step.
               </p>
             </div>
           </div>
@@ -385,7 +398,7 @@ end)`}
           id="workflow"
           className="border-t border-white/10 py-8 px-5 text-center text-xs text-neutral-500"
         >
-          INFINITE AI &bull; Built for Roblox Creators
+          INFINITE AI &bull; buildwithinfinite.com
         </footer>
       </div>
     );
@@ -448,10 +461,14 @@ end)`}
         </nav>
 
         <div className="p-3 border-t border-neutral-800/80 flex items-center justify-between text-xs text-neutral-400">
-          <span className="flex items-center gap-2">
+          <button
+            onClick={handleCopyKey}
+            className="flex items-center gap-2 text-emerald-400 hover:text-emerald-300 font-mono transition"
+            title="Click to copy your Studio Sync Key"
+          >
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>Studio Sync Ready</span>
-          </span>
+            <span>{keyCopied ? "Copied!" : syncKey}</span>
+          </button>
           <button
             onClick={() => setShowBuilder(false)}
             className="text-neutral-400 hover:text-white transition"
@@ -474,18 +491,27 @@ end)`}
               <span className="font-semibold text-sm tracking-wide">
                 INFINITE
               </span>
-              <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              <span className="hidden sm:inline-block text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                 Roblox Luau Engine
               </span>
             </div>
           </div>
 
-          <button
-            onClick={() => setShowBuilder(false)}
-            className="text-xs px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 transition"
-          >
-            &larr; Website Home
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleCopyKey}
+              className="text-xs px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-mono transition"
+              title="Paste this key into your Roblox Studio plugin"
+            >
+              {keyCopied ? "Copied Key!" : `Key: ${syncKey}`}
+            </button>
+            <button
+              onClick={() => setShowBuilder(false)}
+              className="text-xs px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 transition"
+            >
+              &larr; Home
+            </button>
+          </div>
         </header>
 
         <div className="flex-1 overflow-y-auto px-4 py-6">
@@ -501,8 +527,7 @@ end)`}
                   What are we building in Roblox today?
                 </h1>
                 <p className="text-sm text-neutral-400 max-w-md mb-8">
-                  Describe any script, weapon, obby mechanic, or 3D system.
-                  INFINITE writes the Luau code and queues it for Roblox Studio.
+                  Paste your Sync Key (<span className="text-emerald-400 font-mono">{syncKey}</span>) into the INFINITE Studio plugin, then describe any script, weapon, GUI, or 3D build.
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-2xl text-left">
@@ -554,7 +579,7 @@ end)`}
                             <span className="text-emerald-400 flex items-center gap-1.5 font-medium">
                               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                               {msg.actionsCount} Studio action
-                              {msg.actionsCount > 1 ? "s" : ""} queued for sync
+                              {msg.actionsCount > 1 ? "s" : ""} queued ({syncKey})
                             </span>
                           ) : (
                             <span className="text-neutral-500">
@@ -602,7 +627,7 @@ end)`}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Describe a Roblox script, part, weapon, or game system..."
+                placeholder="Describe a Roblox script, part, weapon, GUI, or game system..."
                 className="flex-1 bg-transparent text-sm text-white placeholder-neutral-500 resize-none focus:outline-none max-h-40"
               />
               <button
