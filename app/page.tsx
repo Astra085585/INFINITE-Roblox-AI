@@ -327,7 +327,7 @@ export default function Home() {
               ) : (
                 <>
                   <a
-                    href="/api/auth/roblox"
+                    href="/api/chat?login=1"
                     className="px-4 py-2 rounded-xl bg-white hover:bg-neutral-200 text-black text-xs sm:text-sm font-semibold transition"
                   >
                     Sign in with Roblox
@@ -367,7 +367,7 @@ export default function Home() {
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5">
               <a
-                href="/api/auth/roblox"
+                href="/api/chat?login=1"
                 className="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-black font-semibold text-sm transition shadow-xl shadow-emerald-500/20"
               >
                 Sign in with Roblox &rarr;
@@ -520,7 +520,7 @@ end)`}
             </div>
           ) : (
             <a
-              href="/api/auth/roblox"
+              href="/api/chat?login=1"
               className="text-emerald-400 hover:text-emerald-300 font-medium"
             >
               Sign in with Roblox
@@ -582,7 +582,7 @@ end)`}
             ) : (
               <>
                 <a
-                  href="/api/auth/roblox"
+                  href="/api/chat?login=1"
                   className="text-xs px-3 py-1.5 rounded-xl bg-white hover:bg-neutral-200 text-black font-semibold transition"
                 >
                   Sign in with Roblox

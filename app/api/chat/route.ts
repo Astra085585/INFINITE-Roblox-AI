@@ -85,7 +85,6 @@ CRITICAL RULES:
 - If the user asks to fix or edit an existing item shown in the Explorer Snapshot, inspect its name/location and generate the corrected version.
 - Never connect tool.Equipped unless script.Parent is a Tool (use "create_tool").
 - Keep actions under 15 items so JSON completes cleanly.`;
-
     const endpoint = [
       "https:/",
       "api." + "groq" + ".com",
@@ -169,9 +168,110 @@ CRITICAL RULES:
     return NextResponse.json({ reply: `Server Error: ${msg}` });
   }
 }
-
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
+  const homeUrl = ["https:/", "www." + "buildwithinfinite" + ".com"].join("/");
+  const callbackUri = `${homeUrl}/api/chat`;
+
+  if (searchParams.get("login") === "1") {
+    const clientId = process.env.ROBLOX_CLIENT_ID?.trim();
+    if (!clientId) {
+      return NextResponse.json(
+        { error: "Missing ROBLOX_CLIENT_ID in Vercel" },
+        { status: 500 }
+      );
+    }
+
+    const authorizeBase = [
+      "https:/",
+      "apis." + "roblox" + ".com",
+      "oauth",
+      "v1",
+      "authorize",
+    ].join("/");
+
+    const authUrl = new URL(authorizeBase);
+    authUrl.searchParams.set("client_id", clientId);
+    authUrl.searchParams.set("redirect_uri", callbackUri);
+    authUrl.searchParams.set("scope", "openid profile");
+    authUrl.searchParams.set("response_type", "code");
+    authUrl.searchParams.set(
+      "state",
+      Math.random().toString(36).substring(2, 12)
+    );
+
+    return NextResponse.redirect(authUrl.toString());
+  }
+
+  const oauthCode = searchParams.get("code");
+  if (oauthCode) {
+    const clientId = process.env.ROBLOX_CLIENT_ID?.trim();
+    const clientSecret = process.env.ROBLOX_CLIENT_SECRET?.trim();
+    if (!clientId || !clientSecret) {
+      return NextResponse.redirect(homeUrl);
+    }
+
+    try {
+      const tokenUrl = [
+        "https:/",
+        "apis." + "roblox" + ".com",
+        "oauth",
+        "v1",
+        "token",
+      ].join("/");
+
+      const tokenRes = await fetch(tokenUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          client_id: clientId,
+          client_secret: clientSecret,
+          grant_type: "authorization_code",
+          code: oauthCode,
+          redirect_uri: callbackUri,
+        }),
+      });
+
+      const tokenData = await tokenRes.json();
+      if (!tokenRes.ok || !tokenData.access_token) {
+        return NextResponse.redirect(homeUrl);
+      }
+
+      const userInfoUrl = [
+        "https:/",
+        "apis." + "roblox" + ".com",
+        "oauth",
+        "v1",
+        "userinfo",
+      ].join("/");
+
+      const userRes = await fetch(userInfoUrl, {
+        headers: { Authorization: `Bearer ${tokenData.access_token}` },
+      });
+      const userInfo = await userRes.json();
+
+      const sessionPayload = JSON.stringify({
+        userId: String(userInfo.sub || ""),
+        username: String(
+          userInfo.preferred_username || userInfo.name || "Creator"
+        ),
+        avatar: String(userInfo.picture || ""),
+      });
+
+      const response = NextResponse.redirect(homeUrl);
+      response.cookies.set("infinite_roblox_user", sessionPayload, {
+        httpOnly: false,
+        secure: true,
+        sameSite: "lax",
+        path: "/",
+        maxAge: 60 * 60 * 24 * 30,
+      });
+
+      return response;
+    } catch {
+      return NextResponse.redirect(homeUrl);
+    }
+  }
   const rawKey = searchParams.get("key") || "default";
   const cleanKey = rawKey
     .trim()
