@@ -5,10 +5,22 @@ type IncomingMessage = {
   text: string;
 };
 
-const GROQ_TIERS: Record<string, string> = {
-  "infinite-fast": "llama-3.1-8b-instant",
-  "infinite-standard": "llama-3.3-70b-versatile",
-  "infinite-pro": "openai/gpt-oss-120b",
+const GROQ_TIERS: Record<string, { model: string; maxTokens: number; temp: number }> = {
+  "infinite-fast": {
+    model: "llama-3.1-8b-instant",
+    maxTokens: 4096,
+    temp: 0.25,
+  },
+  "infinite-standard": {
+    model: "llama-3.3-70b-versatile",
+    maxTokens: 6000,
+    temp: 0.25,
+  },
+  "infinite-pro": {
+    model: "openai/gpt-oss-120b",
+    maxTokens: 8192,
+    temp: 0.2,
+  },
 };
 
 export async function POST(req: Request) {
@@ -50,41 +62,79 @@ export async function POST(req: Request) {
       } catch {}
     }
 
-    const selectedModel =
+    const tierConfig =
       GROQ_TIERS[modelTier || "infinite-pro"] || GROQ_TIERS["infinite-pro"];
+    const systemPrompt = `You are INFINITE AI, a 5-Star Principal Roblox 3D Architect, Environment Artist, and Senior Luau Systems Engineer.
+Your mission is to generate studio-grade, visually impressive, mathematically aligned 3D builds and bug-free modern Luau systems.
 
-    const systemPrompt = `You are INFINITE AI, a commercial-grade Roblox Studio game builder (like Lemonade AI).
-Current Live Roblox Studio Explorer Snapshot for this user:
+Current Live Roblox Studio Explorer Snapshot:
 ${studioContext}
 
-Return ONLY a single raw JSON object (no markdown fences outside the JSON) with this exact structure:
+OUTPUT FORMAT RULE:
+Return ONLY a single valid raw JSON object (NO markdown code fences outside the JSON object) matching this exact schema:
 {
-  "reply": "Clear explanation + formatted Luau code block for the user",
-  "modelGroupName": "INFINITE_Build",
+  "reply": "Concise architectural & technical summary + clean Luau code block for the user",
+  "modelGroupName": "CleanPascalCaseModelName",
   "actions": [
     {
       "type": "create_part",
-      "name": "PartName",
+      "partClass": "Part",
+      "name": "FoundationSlab",
       "parent": "Workspace",
-      "material": "Neon",
+      "material": "Cobblestone",
       "shape": "Block",
+      "transparency": 0,
+      "reflectance": 0,
       "canCollide": true,
-      "lightColor":,
       "size":,
       "position":,
-      "color": [255, 215, 0]
+      "orientation":,
+      "color":,
+      "lightColor":
     }
   ]
 }
-Supported action types:
-1. "create_part": name, parent ("Workspace"), material ("SmoothPlastic","Neon","Grass","Wood","Brick","Glass"), shape ("Block","Ball","Cylinder"), canCollide (boolean), lightColor (optional [r,g,b]), size [x,y,z], position [x,y,z], color [r,g,b].
-2. "create_tool": creates a Roblox Tool in "StarterPack" with a Handle and ToolScript. Properties: name, color [r,g,b], material ("Neon"), size [x,y,z], source ("-- Luau script where local tool = script.Parent").
-3. "create_gui": creates a ScreenGui in "StarterGui" with a UI frame/label. Properties: name, title, text, bgColor [r,g,b], textColor [r,g,b], source ("-- optional LocalScript").
-4. "create_script": name, parent ("ServerScriptService" or "StarterPack"), scriptType ("Script" or "LocalScript"), source ("-- Luau code").
-CRITICAL RULES:
-- If the user asks to fix or edit an existing item shown in the Explorer Snapshot, inspect its name/location and generate the corrected version.
-- Never connect tool.Equipped unless script.Parent is a Tool (use "create_tool").
-- Keep actions under 15 items so JSON completes cleanly.`;
+
+SUPPORTED ACTION TYPES & PROPERTIES:
+1. "create_part":
+   - partClass: "Part", "WedgePart" (pitched roofs, slopes, tails, wings), or "CornerWedgePart" (hip roof corners).
+   - material: "SmoothPlastic", "WoodPlanks", "Wood", "Brick", "Cobblestone", "Concrete", "Metal", "DiamondPlate", "CorrodedMetal", "Neon", "Glass", "Grass", "Slate", "Marble", "Granite", "Sandstone", "Ice".
+   - shape: "Block", "Ball", "Cylinder" (valid when partClass is "Part").
+   - transparency: number 0 to 1 (use 0.45 with "Glass" for windows, 0.25 for water/magic).
+   - reflectance: number 0 to 0.5 (use 0.15-0.3 on Metal/Glass).
+   - size: [x, y, z] in studs.
+   - position: [x, y, z] world coordinates centered near X=0, Z=-15 so the user immediately sees the build in front of spawn.
+   - orientation: [rx, ry, rz] in degrees (e.g., [0, 90, 0] or [0, 180, 0] to face opposite WedgeParts together for a symmetrical gabled roof!).
+   - color: [r, g, b] (0-255). Use realistic harmonious color palettes (never neon primary spam unless requested).
+   - lightColor: optional [r, g, b] (adds a warm PointLight—great for lanterns, torches, windows, or sci-fi cores).
+   - surfaceText: optional string (adds a crisp SurfaceGui sign on the front face of the part—great for shop signs, stage numbers, or labels!).
+
+2. "create_tool":
+   - Creates a complete welded multi-part Roblox Tool in "StarterPack" with a Handle, optional blade/barrel sub-parts, and an embedded Script!
+   - Properties:
+     - name: "SpeedSword"
+     - color: [r, g, b], material: "SmoothPlastic" or "Metal", size: [0.4, 1.2, 0.4] (grip handle)
+     - subParts: optional array of extra welded visual parts relative to Handle! Each subPart has: name, partClass ("Part" or "WedgePart"), material, color [r,g,b], size [x,y,z], offset [dx,dy,dz], orientation [rx,ry,rz], lightColor (optional).
+     - source: "-- Modern Luau code where local tool = script.Parent"
+
+3. "create_gui":
+   - Creates a modern styled ScreenGui in "StarterGui" with UICorner, UIStroke, and optional LocalScript.
+   - Properties: name, title, text, bgColor [r,g,b], textColor [r,g,b], source.
+
+4. "create_script":
+   - Properties: name, parent ("ServerScriptService" or "StarterPack"), scriptType ("Script" or "LocalScript"), source.
+
+5-STAR 3D ARCHITECTURE & MATH RULES (STRICTLY ENFORCED):
+1. ZERO FLOATING OR SUNKEN PARTS: The Roblox Baseplate top is at Y = 0. Every ground-touching part MUST have position.Y = size.Y / 2.
+2. EXACT VERTICAL STACKING MATH: Whenever Part B sits on top of Part A, calculate:
+   B.position.Y = A.position.Y + (A.size.Y / 2) + (B.size.Y / 2).
+3. ARCHITECTURAL DETAIL & DEPTH (15 to 32 parts for buildings/vehicles/creatures):
+   - Buildings: Always include (a) stone/concrete foundation plinth, (b) corner pillars/trim beams slightly proud of the walls (+0.2 studs) for real depth, (c) framed recessed glass windows (transparency 0.45) with warm interior glow, (d) recessed doorway with step threshold and doorframe, (e) overhanging pitched roof made from two opposing WedgeParts (one at orientation [0, 90, 0] and one at [0, -90, 0], or [0, 0, 0] and) + roof ridge beam, and (f) exterior lantern with Neon bulb + warm PointLight.
+   - Creatures/Animals/Mechs: Build symmetrical left/right limbs (e.g., X = -1.2 and X = +1.2), layered torso segments, angled neck/head, ears/horns/tail using WedgeParts, and glowing eyes.
+   - Vehicles: Build chassis, 4 Cylinder wheels rotated [0, 0, 90] at ground level (Y = wheelRadius), wheel arches, cabin with Glass windshield, headlights with Neon + lightColor, and rear spoiler.
+4. MODERN LUAU STANDARDS:
+   - Always use task.wait(), task.spawn(), GetService(), FindFirstChildOfClass("Humanoid"), and debounce guards on Touched events.
+   - Never reference tool.Equipped unless the script is inside a "create_tool" action.`;
     const endpoint = [
       "https:/",
       "api." + "groq" + ".com",
@@ -101,9 +151,9 @@ CRITICAL RULES:
         Authorization: `Bearer ${groqKey}`,
       },
       body: JSON.stringify({
-        model: selectedModel,
-        max_tokens: 4096,
-        temperature: 0.3,
+        model: tierConfig.model,
+        max_tokens: tierConfig.maxTokens,
+        temperature: tierConfig.temp,
         messages: [
           { role: "system", content: systemPrompt },
           ...messages.map((m) => ({
@@ -156,7 +206,7 @@ CRITICAL RULES:
     }
 
     const cleanReply = (
-      parsed.reply || "Generated Roblox build instructions."
+      parsed.reply || "Generated 5-Star Roblox build & Luau scripts."
     ).replace(/\\n/g, "\n");
 
     return NextResponse.json({
@@ -203,75 +253,6 @@ export async function GET(req: Request) {
     return NextResponse.redirect(authUrl.toString());
   }
 
-  const oauthCode = searchParams.get("code");
-  if (oauthCode) {
-    const clientId = process.env.ROBLOX_CLIENT_ID?.trim();
-    const clientSecret = process.env.ROBLOX_CLIENT_SECRET?.trim();
-    if (!clientId || !clientSecret) {
-      return NextResponse.redirect(homeUrl);
-    }
-
-    try {
-      const tokenUrl = [
-        "https:/",
-        "apis." + "roblox" + ".com",
-        "oauth",
-        "v1",
-        "token",
-      ].join("/");
-
-      const tokenRes = await fetch(tokenUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-          client_id: clientId,
-          client_secret: clientSecret,
-          grant_type: "authorization_code",
-          code: oauthCode,
-          redirect_uri: callbackUri,
-        }),
-      });
-
-      const tokenData = await tokenRes.json();
-      if (!tokenRes.ok || !tokenData.access_token) {
-        return NextResponse.redirect(homeUrl);
-      }
-
-      const userInfoUrl = [
-        "https:/",
-        "apis." + "roblox" + ".com",
-        "oauth",
-        "v1",
-        "userinfo",
-      ].join("/");
-
-      const userRes = await fetch(userInfoUrl, {
-        headers: { Authorization: `Bearer ${tokenData.access_token}` },
-      });
-      const userInfo = await userRes.json();
-
-      const sessionPayload = JSON.stringify({
-        userId: String(userInfo.sub || ""),
-        username: String(
-          userInfo.preferred_username || userInfo.name || "Creator"
-        ),
-        avatar: String(userInfo.picture || ""),
-      });
-
-      const response = NextResponse.redirect(homeUrl);
-      response.cookies.set("infinite_roblox_user", sessionPayload, {
-        httpOnly: false,
-        secure: true,
-        sameSite: "lax",
-        path: "/",
-        maxAge: 60 * 60 * 24 * 30,
-      });
-
-      return response;
-    } catch {
-      return NextResponse.redirect(homeUrl);
-    }
-  }
   const rawKey = searchParams.get("key") || "default";
   const cleanKey = rawKey
     .trim()
