@@ -171,7 +171,7 @@ CRITICAL RULES:
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const homeUrl = ["https:/", "www." + "buildwithinfinite" + ".com"].join("/");
-  const callbackUri = `${homeUrl}/api/chat`;
+  const callbackUri = `${homeUrl}/api/auth/roblox/callback`;
 
   if (searchParams.get("login") === "1") {
     const clientId = process.env.ROBLOX_CLIENT_ID?.trim();
