@@ -6,6 +6,7 @@ type Message = {
   role: "user" | "assistant";
   text: string;
   actionsCount?: number;
+  modelUsed?: string;
 };
 
 type ChatSession = {
@@ -14,6 +15,27 @@ type ChatSession = {
   messages: Message[];
   updatedAt: number;
 };
+
+const AI_MODELS = [
+  {
+    id: "infinite-fast",
+    name: "INFINITE Fast",
+    badge: "Llama 3.1 8B • Instant",
+    desc: "Ultra-fast scripts & simple parts",
+  },
+  {
+    id: "infinite-standard",
+    name: "INFINITE Standard",
+    badge: "Llama 3.3 70B • Balanced",
+    desc: "Reliable Luau & multi-part builds",
+  },
+  {
+    id: "infinite-pro",
+    name: "INFINITE Pro",
+    badge: "GPT-OSS 120B • Flagship",
+    desc: "Deepest reasoning & complex systems",
+  },
+];
 
 const QUICK_PROMPTS = [
   {
@@ -49,9 +71,10 @@ export default function Home() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+  const [copiedIdx, setCopiedIdx] = useState<string | null>(null);
   const [syncKey, setSyncKey] = useState("INF-1000");
   const [keyCopied, setKeyCopied] = useState(false);
+  const [modelTier, setModelTier] = useState("infinite-pro");
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -108,6 +131,9 @@ export default function Home() {
     if (!textToSend.trim() || loading) return;
     setShowBuilder(true);
     const cleanText = textToSend.trim();
+    const currentModelName =
+      AI_MODELS.find((m) => m.id === modelTier)?.name || "INFINITE Pro";
+
     const userMsg: Message = {
       role: "user",
       text: cleanText,
@@ -148,13 +174,14 @@ export default function Home() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: updatedMessages, syncKey }),
+        body: JSON.stringify({ messages: updatedMessages, syncKey, modelTier }),
       });
       const data = await res.json();
       const assistantMsg: Message = {
         role: "assistant",
         text: data.reply || "Sorry, something went wrong.",
         actionsCount: data.actionsCount || 0,
+        modelUsed: currentModelName,
       };
       setSessions((prev) =>
         prev.map((s) =>
@@ -193,9 +220,9 @@ export default function Home() {
     }
   };
 
-  const handleCopy = (text: string, idx: number) => {
+  const handleCopy = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
-    setCopiedIdx(idx);
+    setCopiedIdx(id);
     setTimeout(() => setCopiedIdx(null), 1500);
   };
 
@@ -203,6 +230,45 @@ export default function Home() {
     navigator.clipboard.writeText(syncKey);
     setKeyCopied(true);
     setTimeout(() => setKeyCopied(false), 1500);
+  };
+
+  const renderMessageContent = (text: string, msgIdx: number) => {
+    const parts = text.split(/(```[\s\(\S\)]*?```)/g);
+    return parts.map((part, i) => {
+      if (part.startsWith("```") && part.endsWith("```")) {
+        const lines = part.slice(3, -3).split("\n");
+        const lang = lines[0]?.trim() || "lua";
+        const code = (lines[0]?.match(/^[a-zA-Z]+$/)
+          ? lines.slice(1).join("\n")
+          : lines.join("\n")
+        ).trim();
+        const codeId = `${msgIdx}-${i}`;
+        return (
+          <div
+            key={i}
+            className="my-3 rounded-xl overflow-hidden border border-neutral-700/80 bg-[#121215]"
+          >
+            <div className="px-3.5 py-1.5 bg-[#1b1b20] border-b border-neutral-800 flex items-center justify-between text-[11px] text-neutral-400 font-mono">
+              <span>{lang || "luau"}</span>
+              <button
+                onClick={() => handleCopy(code, codeId)}
+                className="text-emerald-400 hover:text-emerald-300 transition"
+              >
+                {copiedIdx === codeId ? "Copied Code!" : "Copy Code"}
+              </button>
+            </div>
+            <pre className="p-3.5 text-xs font-mono text-emerald-300/95 overflow-x-auto leading-relaxed">
+              {code}
+            </pre>
+          </div>
+        );
+      }
+      return (
+        <span key={i} className="whitespace-pre-wrap">
+          {part}
+        </span>
+      );
+    });
   };
   if (!showBuilder) {
     return (
@@ -219,22 +285,22 @@ export default function Home() {
                 INFINITE
               </span>
               <span className="hidden sm:inline-block text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                v1.0 Live
+                Studio Engine v1.0
               </span>
             </div>
 
             <nav className="hidden md:flex items-center gap-7 text-sm text-neutral-400">
               <a href="#features" className="hover:text-white transition">
-                Features
+                AI Tiers
               </a>
               <a href="#workflow" className="hover:text-white transition">
-                How It Works
+                Studio Sync
               </a>
               <button
                 onClick={() => setShowBuilder(true)}
                 className="hover:text-white transition"
               >
-                Studio Sync
+                Workspace
               </button>
             </nav>
 
@@ -252,7 +318,7 @@ export default function Home() {
           <div className="max-w-4xl mx-auto text-center relative z-10">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs text-emerald-300 mb-6">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              AI Co-Pilot for Roblox Studio Creators
+              3 Speed &amp; Reasoning Tiers &bull; Live Studio Explorer Sync
             </div>
 
             <h1 className="text-4xl sm:text-6xl font-bold tracking-tight text-white leading-[1.1] mb-6">
@@ -263,9 +329,9 @@ export default function Home() {
             </h1>
 
             <p className="text-base sm:text-lg text-neutral-400 max-w-2xl mx-auto mb-9 leading-relaxed">
-              Describe any weapon, obby mechanic, UI, or 3D build in plain
-              English. INFINITE writes clean Luau code and syncs it privately
-              into your Roblox Studio place.
+              Switch between instant and flagship AI engines. INFINITE scans
+              your open Roblox Studio Explorer, writes clean Luau scripts, and
+              spawns Tools, GUIs, and 3D Models directly into your game.
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5">
@@ -295,7 +361,7 @@ export default function Home() {
                 <span className="w-3 h-3 rounded-full bg-yellow-500/70" />
                 <span className="w-3 h-3 rounded-full bg-emerald-500/70" />
                 <span className="ml-2 text-xs text-neutral-400 font-mono">
-                  INFINITE Studio Bridge — SpeedSword.server.lua
+                  INFINITE Studio Bridge — Live Sync
                 </span>
               </div>
               <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-medium">
@@ -355,40 +421,40 @@ end)`}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             <div className="p-6 rounded-2xl bg-[#141417] border border-white/10">
               <div className="text-emerald-400 font-mono text-xs mb-2">
-                01 / LUAU ENGINE
+                01 / 3 AI TIERS
               </div>
               <h3 className="text-lg font-semibold text-white mb-2">
-                Tools, GUIs &amp; Luau Code
+                Fast, Standard &amp; Pro
               </h3>
               <p className="text-sm text-neutral-400 leading-relaxed">
-                Generates working Roblox Tools, ScreenGuis, PointLights,
-                materials, and modern gameplay scripts in seconds.
+                Pick INFINITE Fast for instant parts, INFINITE Standard for
+                balanced scripting, or INFINITE Pro for complex game systems.
               </p>
             </div>
 
             <div className="p-6 rounded-2xl bg-[#141417] border border-white/10">
               <div className="text-emerald-400 font-mono text-xs mb-2">
-                02 / PRIVATE SYNC KEYS
+                02 / WORKSPACE AWARE
               </div>
               <h3 className="text-lg font-semibold text-white mb-2">
-                Multi-Creator Plugin Bridge
+                Live Explorer Context
               </h3>
               <p className="text-sm text-neutral-400 leading-relaxed">
-                Copy your personal Studio Sync Key into the INFINITE Roblox
-                plugin so your builds spawn privately into your place.
+                INFINITE scans your open Studio hierarchy so you can ask it to
+                edit existing parts, fix scripts, and group builds cleanly.
               </p>
             </div>
 
             <div className="p-6 rounded-2xl bg-[#141417] border border-white/10">
               <div className="text-emerald-400 font-mono text-xs mb-2">
-                03 / ITERATIVE CHAT
+                03 / PRIVATE SYNC KEYS
               </div>
               <h3 className="text-lg font-semibold text-white mb-2">
-                ChatGPT-Style Workflow
+                One-Click Studio Plugin
               </h3>
               <p className="text-sm text-neutral-400 leading-relaxed">
-                Keep full conversation memory across your game project—ask
-                INFINITE to tweak speeds, colors, or expand builds step by step.
+                Paste your personal Sync Key into the INFINITE Studio widget to
+                spawn Tools, ScreenGuis, PointLights, and Models with full Undo.
               </p>
             </div>
           </div>
@@ -478,8 +544,8 @@ end)`}
         </div>
       </aside>
       <section className="flex-1 flex flex-col h-full relative">
-        <header className="h-14 px-4 flex items-center justify-between border-b border-neutral-800/80 bg-[#171717]/90 backdrop-blur">
-          <div className="flex items-center gap-3">
+        <header className="h-14 px-4 flex items-center justify-between border-b border-neutral-800/80 bg-[#171717]/90 backdrop-blur gap-2">
+          <div className="flex items-center gap-2 sm:gap-3">
             <button
               onClick={() => setSidebarOpen(!sidebarOpen)}
               className="p-2 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800 transition"
@@ -487,14 +553,19 @@ end)`}
             >
               ☰
             </button>
-            <div className="flex items-center gap-2">
-              <span className="font-semibold text-sm tracking-wide">
-                INFINITE
-              </span>
-              <span className="hidden sm:inline-block text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                Roblox Luau Engine
-              </span>
-            </div>
+
+            <select
+              value={modelTier}
+              onChange={(e) => setModelTier(e.target.value)}
+              className="bg-[#212121] hover:bg-[#2a2a2a] text-xs sm:text-sm font-medium text-white border border-neutral-700/80 rounded-xl px-3 py-1.5 focus:outline-none focus:border-emerald-400 transition cursor-pointer"
+              title="Choose AI Model Tier"
+            >
+              {AI_MODELS.map((m) => (
+                <option key={m.id} value={m.id} className="bg-[#171717]">
+                  {m.name} ({m.badge})
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="flex items-center gap-2">
@@ -507,7 +578,7 @@ end)`}
             </button>
             <button
               onClick={() => setShowBuilder(false)}
-              className="text-xs px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 transition"
+              className="hidden sm:inline-block text-xs px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 transition"
             >
               &larr; Home
             </button>
@@ -527,7 +598,10 @@ end)`}
                   What are we building in Roblox today?
                 </h1>
                 <p className="text-sm text-neutral-400 max-w-md mb-8">
-                  Paste your Sync Key (<span className="text-emerald-400 font-mono">{syncKey}</span>) into the INFINITE Studio plugin, then describe any script, weapon, GUI, or 3D build.
+                  Paste your Sync Key (
+                  <span className="text-emerald-400 font-mono">{syncKey}</span>)
+                  into the INFINITE Studio plugin, pick an AI tier above, and
+                  start building.
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-2xl text-left">
@@ -571,7 +645,11 @@ end)`}
                           : "bg-[#212121] border border-neutral-800/80 text-neutral-100"
                       }`}
                     >
-                      <div className="whitespace-pre-wrap">{msg.text}</div>
+                      <div>
+                        {msg.role === "assistant"
+                          ? renderMessageContent(msg.text, idx)
+                          : msg.text}
+                      </div>
 
                       {msg.role === "assistant" && (
                         <div className="mt-3 pt-2 border-t border-neutral-800/80 flex items-center justify-between gap-4 text-xs">
@@ -583,15 +661,15 @@ end)`}
                             </span>
                           ) : (
                             <span className="text-neutral-500">
-                              Luau Assistant
+                              {msg.modelUsed || "INFINITE AI"}
                             </span>
                           )}
 
                           <button
-                            onClick={() => handleCopy(msg.text, idx)}
+                            onClick={() => handleCopy(msg.text, `msg-${idx}`)}
                             className="text-neutral-400 hover:text-white transition"
                           >
-                            {copiedIdx === idx ? "Copied!" : "Copy"}
+                            {copiedIdx === `msg-${idx}` ? "Copied!" : "Copy All"}
                           </button>
                         </div>
                       )}
